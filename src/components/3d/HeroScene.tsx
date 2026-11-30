@@ -1,48 +1,63 @@
 'use client';
 
 import { useRef, useMemo, useEffect, useState } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Float, Environment } from '@react-three/drei';
 import * as THREE from 'three';
+import SceneContainer from '@/components/3d/SceneContainer';
+import { usePerformance } from '@/context/PerformanceContext';
 
 // Central Chrome Sculpture
-function ChromeSculpture({ scrollY }: { scrollY: number }) {
+function ChromeSculpture({
+  scrollY,
+  detailFactor,
+  reducedMotion,
+}: {
+  scrollY: number;
+  detailFactor: number;
+  reducedMotion: boolean;
+}) {
   const groupRef = useRef<THREE.Group>(null);
   const coreRef = useRef<THREE.Mesh>(null);
   const ring1Ref = useRef<THREE.Mesh>(null);
   const ring2Ref = useRef<THREE.Mesh>(null);
   const ring3Ref = useRef<THREE.Mesh>(null);
 
+  const radialSegments = Math.max(48, Math.round(160 * detailFactor));
+  const tubularSegments = Math.max(16, Math.round(32 * detailFactor));
+
   useFrame(({ clock, pointer }) => {
     const t = clock.getElapsedTime();
 
     if (groupRef.current) {
-      // Smooth interactive rotation based on mouse and scroll
-      const targetRotY = pointer.x * 0.8 + t * 0.15 + scrollY * 0.001;
-      const targetRotX = -pointer.y * 0.5 + Math.sin(t * 0.2) * 0.1;
+      // If reduced motion is requested, eliminate auto-spin, keep gentle mouse parallax
+      const targetRotY = pointer.x * 0.8 + (reducedMotion ? 0 : t * 0.15) + scrollY * 0.001;
+      const targetRotX = -pointer.y * 0.5 + (reducedMotion ? 0 : Math.sin(t * 0.2) * 0.1);
 
       groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, targetRotY, 0.05);
       groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, targetRotX, 0.05);
     }
 
-    if (coreRef.current) {
-      coreRef.current.rotation.x = t * 0.25;
-      coreRef.current.rotation.z = t * 0.2;
-    }
+    if (!reducedMotion) {
+      if (coreRef.current) {
+        coreRef.current.rotation.x = t * 0.25;
+        coreRef.current.rotation.z = t * 0.2;
+      }
 
-    if (ring1Ref.current) {
-      ring1Ref.current.rotation.x = t * 0.35;
-      ring1Ref.current.rotation.y = t * 0.2;
-    }
+      if (ring1Ref.current) {
+        ring1Ref.current.rotation.x = t * 0.35;
+        ring1Ref.current.rotation.y = t * 0.2;
+      }
 
-    if (ring2Ref.current) {
-      ring2Ref.current.rotation.y = -t * 0.3;
-      ring2Ref.current.rotation.z = t * 0.25;
-    }
+      if (ring2Ref.current) {
+        ring2Ref.current.rotation.y = -t * 0.3;
+        ring2Ref.current.rotation.z = t * 0.25;
+      }
 
-    if (ring3Ref.current) {
-      ring3Ref.current.rotation.x = -t * 0.2;
-      ring3Ref.current.rotation.z = -t * 0.35;
+      if (ring3Ref.current) {
+        ring3Ref.current.rotation.x = -t * 0.2;
+        ring3Ref.current.rotation.z = -t * 0.35;
+      }
     }
   });
 
@@ -50,7 +65,7 @@ function ChromeSculpture({ scrollY }: { scrollY: number }) {
     <group ref={groupRef} position={[0, 0, 0]}>
       {/* Central Interlocking Chrome Knot */}
       <mesh ref={coreRef}>
-        <torusKnotGeometry args={[1.3, 0.42, 160, 32, 2, 3]} />
+        <torusKnotGeometry args={[1.3, 0.42, radialSegments, tubularSegments, 2, 3]} />
         <meshPhysicalMaterial
           color="#ffffff"
           metalness={1.0}
@@ -63,7 +78,7 @@ function ChromeSculpture({ scrollY }: { scrollY: number }) {
 
       {/* Orbital Outer Chrome Rings */}
       <mesh ref={ring1Ref}>
-        <torusGeometry args={[2.5, 0.04, 32, 120]} />
+        <torusGeometry args={[2.5, 0.04, 32, Math.round(120 * detailFactor)]} />
         <meshPhysicalMaterial
           color="#e2e8f0"
           metalness={1.0}
@@ -74,7 +89,7 @@ function ChromeSculpture({ scrollY }: { scrollY: number }) {
       </mesh>
 
       <mesh ref={ring2Ref} rotation={[Math.PI / 3, 0, 0]}>
-        <torusGeometry args={[2.8, 0.035, 32, 120]} />
+        <torusGeometry args={[2.8, 0.035, 32, Math.round(120 * detailFactor)]} />
         <meshPhysicalMaterial
           color="#f1f5f9"
           metalness={1.0}
@@ -85,7 +100,7 @@ function ChromeSculpture({ scrollY }: { scrollY: number }) {
       </mesh>
 
       <mesh ref={ring3Ref} rotation={[0, Math.PI / 4, Math.PI / 6]}>
-        <torusGeometry args={[3.1, 0.03, 32, 120]} />
+        <torusGeometry args={[3.1, 0.03, 32, Math.round(120 * detailFactor)]} />
         <meshPhysicalMaterial
           color="#cbd5e1"
           metalness={1.0}
@@ -99,7 +114,7 @@ function ChromeSculpture({ scrollY }: { scrollY: number }) {
 }
 
 // Subtle Metallic Shards in 3D Space
-function MetallicShards() {
+function MetallicShards({ reducedMotion }: { reducedMotion: boolean }) {
   const shards = useMemo(() => {
     return [
       { pos: [-3.2, 1.8, -1.5] as [number, number, number], scale: 0.35, speed: 1.2 },
@@ -113,7 +128,12 @@ function MetallicShards() {
   return (
     <>
       {shards.map((item, idx) => (
-        <Float key={idx} speed={item.speed} rotationIntensity={1.5} floatIntensity={1.5}>
+        <Float
+          key={idx}
+          speed={reducedMotion ? 0 : item.speed}
+          rotationIntensity={reducedMotion ? 0 : 1.5}
+          floatIntensity={reducedMotion ? 0 : 1.5}
+        >
           <mesh position={item.pos} scale={item.scale}>
             <octahedronGeometry args={[1, 0]} />
             <meshPhysicalMaterial
@@ -130,8 +150,13 @@ function MetallicShards() {
 }
 
 // Subtle Chrome Dust Particles
-function ChromeParticles() {
-  const count = 300;
+function ChromeParticles({
+  count,
+  reducedMotion,
+}: {
+  count: number;
+  reducedMotion: boolean;
+}) {
   const positions = useMemo(() => {
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
@@ -140,12 +165,12 @@ function ChromeParticles() {
       pos[i * 3 + 2] = (Math.random() - 0.5) * 12;
     }
     return pos;
-  }, []);
+  }, [count]);
 
   const pointsRef = useRef<THREE.Points>(null);
 
   useFrame(({ clock }) => {
-    if (pointsRef.current) {
+    if (pointsRef.current && !reducedMotion) {
       pointsRef.current.rotation.y = clock.getElapsedTime() * 0.015;
       pointsRef.current.rotation.x = clock.getElapsedTime() * 0.008;
     }
@@ -153,12 +178,9 @@ function ChromeParticles() {
 
   return (
     <points ref={pointsRef}>
-     <bufferGeometry>
-  <bufferAttribute
-    attach="attributes-position"
-    args={[positions, 3]}
-  />
-</bufferGeometry>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
       <pointsMaterial
         size={0.035}
         color="#ffffff"
@@ -190,6 +212,7 @@ function CameraRig({ scrollY }: { scrollY: number }) {
 
 export default function HeroScene() {
   const [scrollY, setScrollY] = useState(0);
+  const { settings, reducedMotion } = usePerformance();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -199,12 +222,24 @@ export default function HeroScene() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const heroFallback = (
+    <div className="w-full h-full flex items-center justify-center bg-black/60 relative overflow-hidden select-none">
+      <div className="absolute w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-zinc-800/20 via-zinc-500/10 to-transparent blur-3xl pointer-events-none" />
+      <div className="relative w-64 h-64 flex items-center justify-center">
+        <div className="absolute inset-0 rounded-full border border-zinc-800/60" />
+        <div className="absolute inset-6 rounded-full border border-zinc-700/40" />
+        <div className="absolute inset-12 rounded-full border border-zinc-600/30" />
+        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-white/20 via-zinc-400/10 to-transparent border border-white/20 backdrop-blur-sm shadow-2xl" />
+      </div>
+    </div>
+  );
+
   return (
-    <Canvas
+    <SceneContainer
+      sceneId="hero"
       camera={{ position: [0, 0, 7], fov: 50 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-      dpr={[1, 1.5]}
-      style={{ background: 'transparent' }}
+      fallbackGraphic={heroFallback}
     >
       <ambientLight intensity={0.4} />
 
@@ -215,12 +250,19 @@ export default function HeroScene() {
       <pointLight position={[-6, 4, 2]} intensity={1.8} color="#f8fafc" />
 
       {/* Realistic Environment Reflections */}
-      <Environment preset="city" />
+      {settings.enableEnvironmentMap && <Environment preset="city" />}
 
       <CameraRig scrollY={scrollY} />
-      <ChromeSculpture scrollY={scrollY} />
-      <MetallicShards />
-      <ChromeParticles />
-    </Canvas>
+      <ChromeSculpture
+        scrollY={scrollY}
+        detailFactor={settings.geometryDetailFactor}
+        reducedMotion={reducedMotion}
+      />
+      <MetallicShards reducedMotion={reducedMotion} />
+      <ChromeParticles
+        count={settings.maxParticles}
+        reducedMotion={reducedMotion}
+      />
+    </SceneContainer>
   );
 }

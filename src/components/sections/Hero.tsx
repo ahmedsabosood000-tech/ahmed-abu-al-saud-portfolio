@@ -3,6 +3,7 @@
 import { useLanguage } from '@/context/LanguageContext';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import ThreeErrorBoundary from '@/components/common/ThreeErrorBoundary';
 
 const HeroScene = dynamic(() => import('@/components/3d/HeroScene'), {
   ssr: false,
@@ -20,7 +21,9 @@ export default function Hero() {
     <section id="home" className="relative min-h-screen flex items-center justify-center overflow-hidden bg-black">
       {/* 3D WebGL Background Canvas */}
       <div className="absolute inset-0 z-0">
-        <HeroScene />
+        <ThreeErrorBoundary>
+          <HeroScene />
+        </ThreeErrorBoundary>
       </div>
 
       {/* Atmospheric glow overlays */}
